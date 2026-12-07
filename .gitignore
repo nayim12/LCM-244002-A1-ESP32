@@ -1,0 +1,11 @@
+# local WiFi settings
+lcd_fast/wifi_secrets.h
+# large media (re-create with the scripts in video/)
+video/*.mp4
+video/frames/
+video/*.txt
+# build output
+build/
+*.bin
+*.elf
+__pycache__/
