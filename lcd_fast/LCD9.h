@@ -62,10 +62,13 @@ public:
   }
 
   // ---- Adafruit_GFX overrides ----
+  // Extra quarter-turns added to every rotation, done in the panel (MADCTL), so every
+  // screen and the video stream follow. 2 = flipped 180 degrees. Set before begin().
+  uint8_t turn = 0;
   void setRotation(uint8_t r) override {
     Adafruit_GFX::setRotation(r);
     static const uint8_t mad[4] = {0x00, 0x60, 0xC0, 0xA0};
-    cmd1(0x36, mad[rotation & 3]);
+    cmd1(0x36, mad[(rotation + turn) & 3]);
   }
   void drawPixel(int16_t x, int16_t y, uint16_t c) override {
     if (x < 0 || y < 0 || x >= _width || y >= _height) return;

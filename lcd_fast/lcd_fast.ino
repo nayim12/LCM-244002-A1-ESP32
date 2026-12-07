@@ -64,6 +64,7 @@ void setup() {
   Serial.begin(115200);
   delay(300);
   powerPanel();
+  tft.turn = 2;                                // whole display flipped 180 degrees
   if (!tft.begin()) { Serial.println("SPI init failed"); while (true) delay(1000); }
 
   prefs.begin("lcd", false);
