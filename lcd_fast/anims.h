@@ -114,7 +114,7 @@ void fireFx(LCD9 &t, uint32_t f) {
   (void)f;
 }
 
-const char *NAMES[] = {"demo", "plasma", "tunnel", "fire", "cycle", "video", "psram"};
+const char *NAMES[] = {"demo", "plasma", "tunnel", "fire", "cycle", "video", "psram", "monitor"};
 const int COUNT = 3;   // number of animations (1..3)
 
 void draw(LCD9 &t, int which, uint32_t f) {

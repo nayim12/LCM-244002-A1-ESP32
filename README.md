@@ -25,6 +25,7 @@ Pads 1 (NC), 4 (D/C, ignored in 3-wire mode) and 8 (TE frame-sync output) can st
 | Folder | What it is |
 |---|---|
 | `lcd_fast/` | **Main firmware.** `LCD9.h` is the driver, built on Adafruit_GFX. `anims.h` holds the plasma, tunnel and fire animations. `video.h` handles WiFi video streaming and PSRAM clip playback. The sketch also serves a web page with MHz and animation buttons. |
+| `pc_monitor/` | `pc_monitor.py` sends this PC's CPU, GPU, RAM, VRAM, network and disk stats to the display over WiFi (UDP port 5002). The firmware's `monitor.h` draws them. |
 | `video/` | PC scripts: `stream_video.py` streams any video over WiFi; `upload_psram.py` stores a clip in PSRAM so the ESP32 plays it alone; `make_test60.py` makes a 60 fps test clip. |
 | `pad4_test/` | Reads the controller ID and status registers back over SDA. |
 | `lcd_visual_scan/`, `diode_map/`, `led_finder/`, `gpio_web/`, `lcd_probe/`, `hyp_test/` | Tools used to find the pinout: the TE-pulse scan, the ESD-diode map, the backlight finder and a GPIO web panel. |
@@ -50,3 +51,20 @@ Pads 1 (NC), 4 (D/C, ignored in 3-wire mode) and 8 (TE frame-sync output) can st
 python video/stream_video.py <ESP32-IP> <video file>     # live over WiFi, ~17 fps at 320x180
 python video/upload_psram.py <ESP32-IP> <video file>     # store in PSRAM, plays alone, ~28 fps
 ```
+
+## PC performance monitor
+
+```
+pip install psutil
+python pc_monitor/pc_monitor.py              # broadcasts on the local network, no IP needed
+python pc_monitor/pc_monitor.py <ESP32-IP>   # or send to one address
+```
+
+The display switches to the monitor screen as soon as data arrives. It is drawn as a neon HUD at about 12 fps:
+
+- CPU and GPU ring gauges with load %, power draw in watts (CPU package power from the Windows RAPL energy counter, GPU from `nvidia-smi`) and a spinning outer ring.
+- A per-core load grid, the real CPU clock, the GPU clock and temperature, and total CPU + GPU power.
+- A 78-second CPU/GPU load graph, RAM and VRAM bars, network and disk speeds.
+- A footer with the PC and ESP32 IP addresses and a moving data-flow line.
+
+If the PC stops sending for 5 seconds, the screen dims and shows "LINK LOST". The web page has a **PC monitor** button, and serial command `a7` selects it too.

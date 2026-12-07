@@ -22,12 +22,14 @@
 
 #include "anims.h"
 #include "video.h"
+#include "monitor.h"
 
 WebServer server(80);
 uint32_t lastFillUs = 0, lastFps = 0;
 bool wifiShown = false;
 
-// 0 = test screen + bouncing box, 1 = plasma, 2 = tunnel, 3 = fire, 4 = cycle all
+// 0 = test screen + bouncing box, 1 = plasma, 2 = tunnel, 3 = fire, 4 = cycle all,
+// 5 = video stream, 6 = PSRAM clip, 7 = PC monitor
 int mode = 4;
 const uint32_t CYCLE_MS = 8000;
 uint32_t animFrame = 0, cycleStart = 0;
@@ -68,6 +70,7 @@ void setup() {
   anim::init();
   video::begin(tft);
   video::beginUpload();
+  mon::begin();
 
   demo();
 }
@@ -98,8 +101,8 @@ button.on{background:#2fb35a}input{font-size:18px;padding:10px;border-radius:8px
 <script>
 const P=[5,10,16,20,26.7,40,80];
 P.forEach(m=>{const b=document.createElement('button');b.textContent=m;b.onclick=()=>setMhz(m);b.dataset.m=m;btns.appendChild(b)});
-const A=['Test screen','Plasma','Tunnel','Fire','Cycle all'];
-A.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.dataset.a=i;
+const A={0:'Test screen',1:'Plasma',2:'Tunnel',3:'Fire',4:'Cycle all',7:'PC monitor'};
+Object.entries(A).forEach(([i,n])=>{const b=document.createElement('button');b.textContent=n;b.dataset.a=i;
 b.onclick=async()=>{show(await (await fetch('/anim?m='+i)).json())};anims.appendChild(b)});
 function show(j){mhz.textContent=(j.hz/1e6).toFixed(1)+' MHz';fill.textContent=(j.fill/1000).toFixed(1);fps.textContent=j.mode?'-':j.fps;
 afps.textContent=j.mode?j.fps:'-';document.querySelectorAll('#anims button').forEach(b=>b.classList.toggle('on',b.dataset.a==j.mode));
@@ -115,15 +118,16 @@ String statusJson(bool ok) {
          ",\"fill\":" + lastFillUs + ",\"fps\":" + lastFps + ",\"mode\":" + mode + "}";
 }
 void setMode(int m) {
-  if (mode == 5 && m != 5) { video::stop(); tft.setRotation(0); }
-  if (mode == 6 && m != 6) tft.setRotation(0);
+  if (mode == 5 && m != 5) video::stop();
+  if (mode >= 5 && m < 5) tft.setRotation(0);
   mode = m; animFrame = 0; cycleStart = millis(); cycleWhich = 1; lastFps = 0;
   Serial.printf("mode: %s\n", anim::NAMES[m]);
   if (m == 0) demo();
+  if (m == 7) { tft.setRotation(1); mon::render(tft); }
 }
 void handleAnim() {
   int m = server.arg("m").toInt();
-  if (m >= 0 && m <= 4) setMode(m);
+  if ((m >= 0 && m <= 4) || m == 7) setMode(m);
   server.send(200, "application/json", statusJson(true));
 }
 void handleRoot()   { server.send_P(200, "text/html", PAGE); }
@@ -212,10 +216,23 @@ void loop() {
         if (mode == 0) demo();
       }
       else Serial.println("bad speed");
-    } else if (c.startsWith("a")) {          // a0..a4: test screen, plasma, tunnel, fire, cycle
+    } else if (c.startsWith("a")) {          // a0..a4: test screen, plasma, tunnel, fire, cycle; a7 monitor
       int m = c.substring(1).toInt();
-      if (m >= 0 && m <= 4) setMode(m);
+      if ((m >= 0 && m <= 4) || m == 7) setMode(m);
     }
+  }
+
+  // ---- PC monitor (pc_monitor/pc_monitor.py sends UDP packets) ----
+  if (mon::poll() && mode < 5) { Serial.println("monitor: PC data arriving"); setMode(7); }
+  if (mode == 7) {
+    if (mon::due()) {                         // ~15 fps: values glide, rings spin
+      uint32_t t0 = millis();
+      mon::render(tft);
+      static uint32_t n = 0, sum = 0;
+      sum += millis() - t0;
+      if (++n == 150) { Serial.printf("monitor: %lu ms per frame\n", (unsigned long)(sum / n)); n = sum = 0; }
+    }
+    // (falls through so a video upload / stream can still take over)
   }
 
   // ---- clip upload into PSRAM (video/upload_psram.py), then local playback ----
@@ -265,6 +282,8 @@ void loop() {
     }
     return;
   }
+
+  if (mode == 7) return;
 
   if (mode != 0) {                           // full-screen animation
     int which = mode;
