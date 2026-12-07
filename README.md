@@ -60,11 +60,16 @@ python pc_monitor/pc_monitor.py              # broadcasts on the local network, 
 python pc_monitor/pc_monitor.py <ESP32-IP>   # or send to one address
 ```
 
-The display switches to the monitor screen as soon as data arrives. It is drawn as a neon HUD at about 12 fps:
+The display switches to the monitor screen as soon as data arrives. It shows CPU and GPU load, power draw (CPU package power from the Windows RAPL energy counter, GPU from `nvidia-smi`), clocks, GPU temperature, per-core load, load history, RAM and VRAM use, network speed (in bits: kb/s, Mb/s) and disk speed, plus the PC and ESP32 IP addresses. If the PC stops sending for 5 seconds, the screen shows "LINK LOST".
 
-- CPU and GPU ring gauges with load %, power draw in watts (CPU package power from the Windows RAPL energy counter, GPU from `nvidia-smi`) and a spinning outer ring.
-- A per-core load grid, the real CPU clock, the GPU clock and temperature, and total CPU + GPU power.
-- A 78-second CPU/GPU load graph, RAM and VRAM bars, network and disk speeds.
-- A footer with the PC and ESP32 IP addresses and a moving data-flow line.
+Five themes, picked on the web page (**PC monitor theme** card) and saved on the ESP32:
 
-If the PC stops sending for 5 seconds, the screen dims and shows "LINK LOST". The web page has a **PC monitor** button, and serial command `a7` selects it too.
+| Theme | Look |
+|---|---|
+| 1 Classic | Plain cards with graphs |
+| 2 Neon | Segmented ring gauges, core grid, glowing graph |
+| 3 HUD | Hexagon grid and cores, 3-colour ring gauges, power rings |
+| 4 Reactor | Amber/teal concentric rings, radar sweep, core equalizer (default) |
+| 5 Quantum | Rotating 3D core sphere, orbit ring, synthwave grid floor |
+
+The web route is `/theme?t=<n>` (0 HUD, 1 Reactor, 2 Quantum, 3 Classic, 4 Neon). Serial `a7`, `a8`, `a9` select HUD, Reactor and Quantum.

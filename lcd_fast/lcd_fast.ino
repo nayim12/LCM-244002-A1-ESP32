@@ -19,12 +19,14 @@
 #include <WiFi.h>
 #include <WebServer.h>
 #include "wifi_secrets.h"
+#include <Preferences.h>
 
 #include "anims.h"
 #include "video.h"
 #include "monitor.h"
 
 WebServer server(80);
+Preferences prefs;                            // remembers the monitor theme across restarts
 uint32_t lastFillUs = 0, lastFps = 0;
 bool wifiShown = false;
 
@@ -66,11 +68,14 @@ void setup() {
   server.on("/set", handleSet);
   server.on("/status", handleStatus);
   server.on("/anim", handleAnim);
+  server.on("/theme", handleTheme);
   server.begin();
   anim::init();
   video::begin(tft);
   video::beginUpload();
   mon::begin();
+  prefs.begin("lcd", false);
+  mon::theme = constrain(prefs.getInt("theme", 1), 0, mon::THEMES - 1);
 
   demo();
 }
@@ -97,15 +102,26 @@ button.on{background:#2fb35a}input{font-size:18px;padding:10px;border-radius:8px
 <div id="msg"></div></div>
 <div class="card"><div class="k" style="margin-bottom:8px">Full-screen animation &middot; <b id="afps">-</b> fps</div>
 <div class="row" id="anims"></div></div>
+<div class="card"><div class="k" style="margin-bottom:8px">PC monitor theme (saved on the ESP32)</div>
+<div class="row" id="themes"></div><div class="k" id="tdesc" style="margin-top:8px"></div></div>
 <div class="k">ESP32 SPI clock = 80 MHz / n, so the real speed is rounded to 80, 40, 26.7, 20, 16, 13.3, 10 ...</div>
 <script>
 const P=[5,10,16,20,26.7,40,80];
 P.forEach(m=>{const b=document.createElement('button');b.textContent=m;b.onclick=()=>setMhz(m);b.dataset.m=m;btns.appendChild(b)});
 const A={0:'Test screen',1:'Plasma',2:'Tunnel',3:'Fire',4:'Cycle all',7:'PC monitor'};
+const T={3:['1 Classic','Plain cards: CPU/GPU load with graphs, RAM, VRAM, network, disk'],
+4:['2 Neon','First futuristic HUD: segmented ring gauges, core grid, glowing graph, watts, IPs'],
+0:['3 HUD','Hex-grid HUD: hexagon cores, power rings, scan sweep, glitch effects'],
+1:['4 Reactor','Amber/teal reactor rings, radar sweep, core equalizer'],
+2:['5 Quantum','3D rotating core sphere, orbit ring, synthwave grid floor']};
+[3,4,0,1,2].forEach(i=>{const [n,d]=T[i];const b=document.createElement('button');b.textContent=n;b.dataset.t=i;b.title=d;
+b.onclick=async()=>{show(await (await fetch('/theme?t='+i)).json())};themes.appendChild(b)});
 Object.entries(A).forEach(([i,n])=>{const b=document.createElement('button');b.textContent=n;b.dataset.a=i;
 b.onclick=async()=>{show(await (await fetch('/anim?m='+i)).json())};anims.appendChild(b)});
 function show(j){mhz.textContent=(j.hz/1e6).toFixed(1)+' MHz';fill.textContent=(j.fill/1000).toFixed(1);fps.textContent=j.mode?'-':j.fps;
 afps.textContent=j.mode?j.fps:'-';document.querySelectorAll('#anims button').forEach(b=>b.classList.toggle('on',b.dataset.a==j.mode));
+document.querySelectorAll('#themes button').forEach(b=>b.classList.toggle('on',b.dataset.t==j.theme));
+tdesc.textContent=T[j.theme]?T[j.theme][1]:'';
 document.querySelectorAll('#btns button').forEach(b=>b.classList.toggle('on',Math.abs(b.dataset.m*1e6-j.hz)<5e5));}
 async function setMhz(m){if(!m)return;msg.textContent='Setting '+m+' MHz and redrawing...';
 try{const j=await (await fetch('/set?mhz='+m)).json();msg.textContent=j.ok?'Done - check the screen':'Rejected';show(j);}catch(e){msg.textContent='No reply';}}
@@ -115,7 +131,7 @@ poll();setInterval(poll,2000);
 
 String statusJson(bool ok) {
   return String("{\"ok\":") + (ok ? "true" : "false") + ",\"hz\":" + tft.spiHz() +
-         ",\"fill\":" + lastFillUs + ",\"fps\":" + lastFps + ",\"mode\":" + mode + "}";
+         ",\"fill\":" + lastFillUs + ",\"fps\":" + lastFps + ",\"mode\":" + mode + ",\"theme\":" + mon::theme + "}";
 }
 void setMode(int m) {
   if (mode == 5 && m != 5) video::stop();
@@ -127,7 +143,19 @@ void setMode(int m) {
 }
 void handleAnim() {
   int m = server.arg("m").toInt();
+  if (m >= 7 && m <= 9) { setTheme(m - 7); m = 7; }
   if ((m >= 0 && m <= 4) || m == 7) setMode(m);
+  server.send(200, "application/json", statusJson(true));
+}
+void setTheme(int t) {
+  t = constrain(t, 0, mon::THEMES - 1);
+  mon::theme = t;
+  prefs.putInt("theme", t);
+  Serial.printf("monitor theme: %d\n", t);
+}
+void handleTheme() {                         // /theme?t=0|1|2 : pick the theme and show the monitor
+  setTheme(server.arg("t").toInt());
+  if (mode != 7 && mode != 5 && mode != 6) setMode(7);
   server.send(200, "application/json", statusJson(true));
 }
 void handleRoot()   { server.send_P(200, "text/html", PAGE); }
@@ -217,7 +245,8 @@ void loop() {
       }
       else Serial.println("bad speed");
     } else if (c.startsWith("a")) {          // a0..a4: test screen, plasma, tunnel, fire, cycle; a7 monitor
-      int m = c.substring(1).toInt();
+      int m = c.substring(1).toInt();       // a7 HUD, a8 Reactor, a9 Quantum monitor
+      if (m >= 7 && m <= 9) { setTheme(m - 7); m = 7; }
       if ((m >= 0 && m <= 4) || m == 7) setMode(m);
     }
   }
