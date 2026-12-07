@@ -24,7 +24,7 @@ Pads 1 (NC), 4 (D/C, ignored in 3-wire mode) and 8 (TE frame-sync output) can st
 
 | Folder | What it is |
 |---|---|
-| `lcd_fast/` | **Main firmware.** `LCD9.h` is the driver, built on Adafruit_GFX. `anims.h` holds the plasma, tunnel and fire animations. `video.h` handles WiFi video streaming and PSRAM clip playback. The sketch also serves a web page with MHz and animation buttons. |
+| `lcd_fast/` | **Main firmware.** `LCD9.h` is the driver, built on Adafruit_GFX. `anims.h` holds the plasma, tunnel and fire animations. `video.h` handles WiFi video streaming and PSRAM clip playback. `wifi_setup.h` handles saved WiFi and the setup hotspot with QR codes. `webpage.h` is the control page. `pc_script.h` is `pc_monitor.py` embedded so the display can serve it (rebuild it with `python tools/embed_pc_script.py`). |
 | `pc_monitor/` | `pc_monitor.py` sends this PC's CPU, GPU, RAM, VRAM, network and disk stats to the display over WiFi (UDP port 5002). The firmware's `monitor.h` draws them. |
 | `video/` | PC scripts: `stream_video.py` streams any video over WiFi; `upload_psram.py` stores a clip in PSRAM so the ESP32 plays it alone; `make_test60.py` makes a 60 fps test clip. |
 | `pad4_test/` | Reads the controller ID and status registers back over SDA. |
@@ -38,7 +38,30 @@ Pads 1 (NC), 4 (D/C, ignored in 3-wire mode) and 8 (TE frame-sync output) can st
 
 - Arduino IDE / arduino-cli, board **ESP32S3 Dev Module**, `PSRAM = OPI PSRAM`. The FQBN is `esp32:esp32:esp32s3:PSRAM=opi`.
 - Libraries: **Adafruit GFX** and **JPEGDEC**.
-- Copy `lcd_fast/wifi_secrets.example.h` to `lcd_fast/wifi_secrets.h` and enter your WiFi details.
+- Copy `lcd_fast/wifi_secrets.example.h` to `lcd_fast/wifi_secrets.h`. It holds the first WiFi network to try; you can leave it empty and set the WiFi from the setup hotspot instead.
+- The picture is flipped 180° by `tft.turn = 2;` in `setup()` of `lcd_fast.ino`. Set it to `0` for the other way up. The flip is done in the panel itself, so every screen and the video stream follow it.
+
+## WiFi setup
+
+On boot the display joins the network saved from the web page, or else the one in `wifi_secrets.h`. If it can't connect within 20 seconds, or no network is saved, it starts its own hotspot, `LCD-Monitor-XXXX`, and shows two QR codes:
+
+1. **Scan to join** connects your phone to the hotspot. The hotspot name and password are also printed on the screen.
+2. **Open setup** opens `http://192.168.4.1`. Any address you open while on the hotspot also goes to the setup page.
+
+Pick your network, enter its password and press **Connect**. The display saves it, restarts and joins. While the hotspot is on, the display tries the saved network again every 60 seconds whenever no phone is connected, and turns the hotspot off once it gets back on.
+
+Over USB serial (115200 baud) you can send `w<ssid>;<pass>` (for an open network just `w<ssid>`) to save a network and restart.
+
+## Web page
+
+Open the IP address shown on the display or in the serial log. The page has four cards:
+
+| Card | What it does |
+|---|---|
+| SPI clock | Type a speed in MHz and press Set. The real clock is 80 MHz / n. |
+| Monitor theme | Picks one of the five PC monitor themes. |
+| WiFi | Scans for networks; you enter a name and password and press Connect. |
+| PC install | A PowerShell command to paste on the PC (see below). |
 
 ## Notes on the ESP32-S3 SPI
 
@@ -54,13 +77,17 @@ python video/upload_psram.py <ESP32-IP> <video file>     # store in PSRAM, plays
 
 ## PC performance monitor
 
+**Easiest:** copy the command from the web page's **PC install** card and paste it into PowerShell on the PC. It needs Python 3. The command downloads `pc_monitor.py` from the display into `%LOCALAPPDATA%\LCDMonitor`, installs `psutil`, starts the sender hidden (`pythonw`) and adds it to Windows startup. To remove it, delete "LCD Monitor" from `shell:startup` and delete that folder.
+
+Or run it by hand:
+
 ```
 pip install psutil
 python pc_monitor/pc_monitor.py              # broadcasts on the local network, no IP needed
 python pc_monitor/pc_monitor.py <ESP32-IP>   # or send to one address
 ```
 
-The display switches to the monitor screen as soon as data arrives. It shows CPU and GPU load, power draw (CPU package power from the Windows RAPL energy counter, GPU from `nvidia-smi`), clocks, GPU temperature, per-core load, load history, RAM and VRAM use, network speed (in bits: kb/s, Mb/s) and disk speed, plus the PC and ESP32 IP addresses. If the PC stops sending for 5 seconds, the screen shows "LINK LOST".
+The display switches to the monitor screen as soon as data arrives. It shows CPU and GPU load, power draw (CPU package power from the Windows RAPL energy counter, GPU from `nvidia-smi`), clocks, GPU temperature, per-core load, load history, RAM and VRAM use, network speed (in bits: kb/s, Mb/s) and disk speed, plus the PC and ESP32 IP addresses. If the PC stops sending for 5 seconds, the screen shows "LINK LOST". Only one copy of the sender runs at a time; a second copy exits with "pc_monitor is already running.".
 
 Five themes, picked on the web page (**PC monitor theme** card) and saved on the ESP32:
 
