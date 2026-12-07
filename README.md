@@ -11,10 +11,10 @@ This project reverse-engineers a 2.4" 240×320 TFT LCD from a keypad ("button") 
 | Pad | Signal | ESP32-S3 |
 |---|---|---|
 | 2 | GND | GND (or GPIO11 held LOW) |
-| 3 | CS | GPIO9 |
-| 5 | SCK | GPIO18 |
-| 6 | SDA (data in/out) | GPIO17 |
-| 7 | RESET | GPIO15 |
+| 3 | CS | GPIO7 |
+| 5 | SCK | GPIO6 |
+| 6 | SDA (data in/out) | GPIO5 |
+| 7 | RESET | GPIO4 |
 | 9, 10, 11 | IOVCC, VCI, LED+ | 3V3 |
 | 12–14 | LED− | GND (or GPIO10 held LOW) |
 

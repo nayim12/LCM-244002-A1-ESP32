@@ -1,15 +1,13 @@
 /*
   lcd_fast.ino : fast hardware-SPI demo for the LCM-244002-A1 2.4" 240x320 LCD.
 
-  Measured pinout (pad -> signal -> ESP32-S3 GPIO in the current wiring):
-     1 NC       (GPIO12, unused)          8  TE      (GPIO7, unused here)
-     2 GND      (GPIO11 held LOW)         9  IOVCC   3V3 rail (tied with 10, 11)
-     3 CS       GPIO9                     10 VCI     3V3 rail
-     4 unused   (GPIO8)                   11 LED+    3V3 rail
-     5 SCK      GPIO18                    12-14 LED- (GPIO10 held LOW)
-     6 SDA      GPIO17
-     7 RESET    GPIO15
-  Pads 2 and 12-14 can later move to real GND pins.
+  Pinout (pad -> signal -> ESP32-S3 GPIO in the current wiring):
+     2 GND      GPIO11 held LOW (or GND)  9  IOVCC   3V3 rail (tied with 10, 11)
+     3 CS       GPIO7                     10 VCI     3V3 rail
+     5 SCK      GPIO6                     11 LED+    3V3 rail
+     6 SDA      GPIO5                     12-14 LED- GPIO10 held LOW (or GND)
+     7 RESET    GPIO4
+  Pads 1 (NC), 4 (D/C, unused in 3-wire mode) and 8 (TE) are not needed.
 
   Serial (115200) prints timings. Change SPI_HZ to try other clock speeds.
 
@@ -38,17 +36,14 @@ int cycleWhich = 1;
 uint32_t SPI_HZ = 60000000;   // asks 60 MHz; ESP32-S3 SPI = 80/n, so the real clock is 40 MHz
 // Serial: send  m<MHz>  (e.g. m8, m10, m16) to change speed and redraw the demo.
 
-const int PIN_CS = 9, PIN_SCK = 18, PIN_SDA = 17, PIN_RST = 15;
-const int PWR_GND_PAD2 = 11, PWR_IOVCC = 6, PWR_VCI = 5, PWR_LEDK = 10;
+const int PIN_CS = 7, PIN_SCK = 6, PIN_SDA = 5, PIN_RST = 4;
+const int PWR_GND_PAD2 = 11, PWR_LEDK = 10;
 
 LCD9 tft(PIN_SCK, PIN_SDA, PIN_CS, PIN_RST, SPI_HZ);
 
 void powerPanel() {
-  pinMode(12, INPUT); pinMode(8, INPUT); pinMode(7, INPUT);
   pinMode(PWR_LEDK, OUTPUT);     digitalWrite(PWR_LEDK, LOW);      // backlight on
-  pinMode(PWR_GND_PAD2, OUTPUT); digitalWrite(PWR_GND_PAD2, LOW);
-  pinMode(PWR_IOVCC, INPUT);     // pad 9 IOVCC now on the 3V3 rail (GPIO6 left floating)
-  pinMode(PWR_VCI, INPUT);       // pad 10 VCI  now on the 3V3 rail (GPIO5 left floating)
+  pinMode(PWR_GND_PAD2, OUTPUT); digitalWrite(PWR_GND_PAD2, LOW);  // pad 2 GND
   delay(50);
 }
 

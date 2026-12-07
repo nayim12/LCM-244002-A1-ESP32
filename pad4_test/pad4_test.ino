@@ -3,7 +3,7 @@
   Hypothesis: pad 4 = SDO (serial data OUT, for reading registers).
 
   Bit-banged 3-wire 9-bit SPI at ~100 kHz. For each read command the bits that come
-  back are sampled on BOTH the SDA pin (GPIO17, released to input) and GPIO8.
+  back are sampled on BOTH the SDA pin (GPIO5, released to input) and GPIO8 (pad 4, if still wired).
   Each read is done twice: GPIO8 with pull-up and with pull-down. If pad 4 drives the
   line, both readings agree; if it floats, they follow the pull.
 
@@ -11,14 +11,12 @@
 */
 #include <Arduino.h>
 
-const int P_CS = 9, P_SCK = 18, P_SDA = 17, RST = 15, PAD4 = 8;
+const int P_CS = 7, P_SCK = 6, P_SDA = 5, RST = 4, PAD4 = 8;   // pad 4 may no longer be wired
 
 void power() {
-  pinMode(12, INPUT); pinMode(7, INPUT);
+  // pads 9/10/11 (IOVCC, VCI, LED+) are on the 3V3 rail now
   pinMode(10, OUTPUT); digitalWrite(10, LOW);    // LED-
   pinMode(11, OUTPUT); digitalWrite(11, LOW);    // pad 2 GND
-  pinMode(6, OUTPUT);  digitalWrite(6, HIGH);    // IOVCC
-  pinMode(5, OUTPUT);  digitalWrite(5, HIGH);    // VCI
   delay(100);
 }
 
