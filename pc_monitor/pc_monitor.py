@@ -8,6 +8,9 @@ pc_monitor.py : send this PC's performance stats to the LCM-244002-A1 display (E
 Needs: pip install psutil. GPU stats come from nvidia-smi (NVIDIA driver), the real CPU clock
 from Windows' "% Processor Performance" counter (typeperf). Both are optional.
 The display switches to the monitor screen by itself when the first packet arrives.
+
+Install from the display's web page (PC install card): it downloads this file from the ESP32,
+installs psutil and adds it to Windows startup (runs hidden with pythonw).
 """
 import argparse
 import ipaddress
@@ -113,6 +116,15 @@ def main():
     ap.add_argument("ip", nargs="?", help="ESP32 IP (default: broadcast)")
     ap.add_argument("--rate", type=float, default=2, help="updates per second (default 2)")
     args = ap.parse_args()
+
+    # one copy only: the Windows-startup copy and a manual run must not both send
+    global _lock
+    _lock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        _lock.bind(("127.0.0.1", 50021))
+    except OSError:
+        print("pc_monitor is already running.")
+        return
     period = 1 / max(0.2, min(args.rate, 10))
 
     targets = [args.ip] if args.ip else broadcast_addresses()
