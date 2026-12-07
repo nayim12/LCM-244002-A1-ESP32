@@ -2,11 +2,11 @@
   lcd_fast.ino : fast hardware-SPI demo for the LCM-244002-A1 2.4" 240x320 LCD.
 
   Pinout (pad -> signal -> ESP32-S3 GPIO in the current wiring):
-     2 GND      GPIO11 held LOW (or GND)  9  IOVCC   3V3 rail (tied with 10, 11)
-     3 CS       GPIO7                     10 VCI     3V3 rail
-     5 SCK      GPIO6                     11 LED+    3V3 rail
-     6 SDA      GPIO5                     12-14 LED- GPIO10 held LOW (or GND)
-     7 RESET    GPIO4
+     2 GND      GND                       9  IOVCC   3V3 rail (tied with 10, 11)
+     3 CS       GPIO4                     10 VCI     3V3 rail
+     5 SCK      GPIO5                     11 LED+    3V3 rail
+     6 SDA      GPIO6                     12-14 LED- GPIO10 held LOW (or GND)
+     7 RESET    GPIO7
   Pads 1 (NC), 4 (D/C, unused in 3-wire mode) and 8 (TE) are not needed.
 
   Serial (115200) prints timings. Change SPI_HZ to try other clock speeds.
@@ -36,14 +36,13 @@ int cycleWhich = 1;
 uint32_t SPI_HZ = 60000000;   // asks 60 MHz; ESP32-S3 SPI = 80/n, so the real clock is 40 MHz
 // Serial: send  m<MHz>  (e.g. m8, m10, m16) to change speed and redraw the demo.
 
-const int PIN_CS = 7, PIN_SCK = 6, PIN_SDA = 5, PIN_RST = 4;
-const int PWR_GND_PAD2 = 11, PWR_LEDK = 10;
+const int PIN_CS = 4, PIN_SCK = 5, PIN_SDA = 6, PIN_RST = 7;
+const int PWR_LEDK = 10;
 
 LCD9 tft(PIN_SCK, PIN_SDA, PIN_CS, PIN_RST, SPI_HZ);
 
 void powerPanel() {
   pinMode(PWR_LEDK, OUTPUT);     digitalWrite(PWR_LEDK, LOW);      // backlight on
-  pinMode(PWR_GND_PAD2, OUTPUT); digitalWrite(PWR_GND_PAD2, LOW);  // pad 2 GND
   delay(50);
 }
 

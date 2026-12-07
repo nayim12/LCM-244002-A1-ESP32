@@ -103,7 +103,7 @@ Not confirmed. Check with continuity mode: is 14 connected to 13, is 13 connecte
 - **Usage:**
 
   ```cpp
-  LCD9 tft(6 /*SCK*/, 5 /*SDA*/, 7 /*CS*/, 4 /*RST*/, 40000000);
+  LCD9 tft(5 /*SCK*/, 6 /*SDA*/, 4 /*CS*/, 7 /*RST*/, 40000000);
   tft.begin();
   ```
 
