@@ -4,7 +4,7 @@ This project reverse-engineers a 2.4" 240×320 TFT LCD from a keypad ("button") 
 
 - **Controller:** ST7789V, confirmed by reading the ID back (0x85 0x85 0x52).
 - **Interface:** 3-wire 9-bit SPI. Each byte carries its D/C flag as a 9th bit, so the panel has no DC pin.
-- **Speed:** hardware SPI with DMA at 40 MHz. A full-screen fill takes about 35 ms, and full-screen animations run at about 27 fps.
+- **Speed:** hardware SPI with DMA at 40 MHz. A full-screen fill takes about 35 ms; the PC monitor redraws its whole 320x240 frame in about 80 ms.
 
 ## Wiring (minimum)
 
@@ -24,7 +24,7 @@ Pads 1 (NC), 4 (D/C, ignored in 3-wire mode) and 8 (TE frame-sync output) can st
 
 | Folder | What it is |
 |---|---|
-| `lcd_fast/` | **Main firmware.** `LCD9.h` is the driver, built on Adafruit_GFX. `anims.h` holds the plasma, tunnel and fire animations. `video.h` handles WiFi video streaming and PSRAM clip playback. `wifi_setup.h` handles saved WiFi and the setup hotspot with QR codes. `webpage.h` is the control page. `pc_script.h` is `pc_monitor.py` embedded so the display can serve it (rebuild it with `python tools/embed_pc_script.py`). |
+| `lcd_fast/` | **Main firmware.** `LCD9.h` is the driver, built on Adafruit_GFX. `video.h` handles WiFi video streaming and PSRAM clip playback. `wifi_setup.h` handles saved WiFi and the setup hotspot with QR codes. `webpage.h` is the control page. `pc_script.h` is `pc_monitor.py` embedded so the display can serve it (rebuild it with `python tools/embed_pc_script.py`). |
 | `pc_monitor/` | `pc_monitor.py` sends this PC's CPU, GPU, RAM, VRAM, network and disk stats to the display over WiFi (UDP port 5002). The firmware's `monitor.h` draws them. |
 | `video/` | PC scripts: `stream_video.py` streams any video over WiFi; `upload_psram.py` stores a clip in PSRAM so the ESP32 plays it alone; `make_test60.py` makes a 60 fps test clip. |
 | `pad4_test/` | Reads the controller ID and status registers back over SDA. |
@@ -99,4 +99,4 @@ Five themes, picked on the web page (**PC monitor theme** card) and saved on the
 | 4 Reactor | Amber/teal concentric rings, radar sweep, core equalizer (default) |
 | 5 Quantum | Rotating 3D core sphere, orbit ring, synthwave grid floor |
 
-The web route is `/theme?t=<n>` (0 HUD, 1 Reactor, 2 Quantum, 3 Classic, 4 Neon). Serial `a7`, `a8`, `a9` select HUD, Reactor and Quantum.
+The web route is `/theme?t=<n>` (0 HUD, 1 Reactor, 2 Quantum, 3 Classic, 4 Neon). Over serial, `t0` to `t4` pick the same themes. The monitor is the home screen: it shows "AWAITING" / "WAITING FOR PC" until the first packet arrives.
