@@ -61,7 +61,10 @@ void setup() {
   server.on("/theme", handleTheme);
   server.on("/scan", handleScan);
   server.on("/wifi", HTTP_POST, handleWifi);
-  server.on("/pc_monitor.py", [] { server.send_P(200, "text/plain", PC_SCRIPT); });
+  server.on("/pc_monitor.py", [] {           // the PC sender; it installs itself when opened
+    server.sendHeader("Content-Disposition", "attachment; filename=\"pc_monitor.py\"");
+    server.send_P(200, "text/x-python", PC_SCRIPT);
+  });
   server.onNotFound([] {                     // captive portal: any URL on the hotspot -> setup page
     if (net::apOn) { server.sendHeader("Location", "http://192.168.4.1/"); server.send(302, "text/plain", ""); }
     else server.send(404, "text/plain", "not found");

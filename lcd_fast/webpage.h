@@ -1,5 +1,5 @@
 // webpage.h : the control page served at "/".
-// Cards: SPI clock, monitor theme, WiFi (scan + connect), PC install command.
+// Cards: SPI clock, monitor theme, WiFi (scan + connect), PC install (download pc_monitor.py).
 #pragma once
 
 const char PAGE[] PROGMEM = R"HTML(<!DOCTYPE html><html><head>
@@ -41,11 +41,12 @@ border:1px solid #2b3442;border-radius:8px;padding:8px;resize:vertical}
 <div class="msg" id="wmsg"></div></div>
 
 <div class="card"><div class="t">PC install</div>
-<div class="k" style="margin-bottom:8px">Paste into <b>PowerShell</b> on the PC (needs Python 3). It downloads the sender from this display,
-installs psutil, starts it now and adds it to Windows startup. The PC must be on the same WiFi / network.</div>
-<textarea id="cmd" readonly></textarea>
-<div class="row" style="margin-top:8px"><button onclick="copyCmd()">Copy command</button><span class="k" id="cmsg"></span></div>
-<div class="k" style="margin-top:8px">To remove: delete "LCD Monitor" from shell:startup and the folder %LOCALAPPDATA%\LCDMonitor.</div></div>
+<a href="/pc_monitor.py" download="pc_monitor.py"><button>Download pc_monitor.py</button></a>
+<ol class="k" style="margin:10px 0 0;padding-left:20px;line-height:1.6">
+<li>Open the downloaded <b>pc_monitor.py</b> (double-click). It needs <a style="color:#9fe3ff" href="https://www.python.org/downloads/">Python 3</a>.</li>
+<li>It installs what it needs, starts sending and adds itself to Windows startup.</li>
+<li>Open it again any time to update or uninstall.</li></ol>
+<div class="k" style="margin-top:8px">The PC must be on the same WiFi / network as the display.</div></div>
 
 <script>
 const T={3:['1 Classic','Plain cards: CPU/GPU load with graphs, RAM, VRAM, network, disk'],
@@ -55,23 +56,13 @@ const T={3:['1 Classic','Plain cards: CPU/GPU load with graphs, RAM, VRAM, netwo
 2:['5 Quantum','3D rotating core sphere, orbit ring, synthwave grid floor']};
 [3,4,0,1,2].forEach(i=>{const b=document.createElement('button');b.textContent=T[i][0];b.dataset.t=i;
 b.onclick=async()=>{show(await (await fetch('/theme?t='+i)).json())};themes.appendChild(b)});
-let host='';
-function installCmd(h){
-return `$d="$env:LOCALAPPDATA\\LCDMonitor"; New-Item -ItemType Directory -Force $d | Out-Null; `+
-`Invoke-WebRequest -UseBasicParsing http://${h}/pc_monitor.py -OutFile "$d\\pc_monitor.py"; `+
-`python -m pip install --user --quiet psutil; `+
-`$l=(New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Startup'))\\LCD Monitor.lnk"); `+
-`$l.TargetPath=(Get-Command pythonw).Source; $l.Arguments="\`"$d\\pc_monitor.py\`""; $l.WorkingDirectory=$d; $l.Save(); `+
-`Start-Process $l.TargetPath $l.Arguments; "LCD Monitor installed"`;}
 function show(j){
 mhz.textContent=(j.hz/1e6).toFixed(1)+' MHz';
 document.querySelectorAll('#themes button').forEach(b=>b.classList.toggle('on',b.dataset.t==j.theme));
 tdesc.textContent=T[j.theme]?T[j.theme][1]:'';
 if(j.wifi){const w=j.wifi;
 wst.textContent=w.up?('Connected: '+w.ssid+' · '+w.ip):(w.ap?'Setup hotspot: '+w.apname:'Connecting...');
-wst.className='pill'+(w.up?' ok':'');
-const h=w.up?w.ip:location.host;
-if(h!==host){host=h;cmd.value=installCmd(h)+(w.up?'':'\r\n# Note: connect the display to your WiFi first, then reload this page.');}}}
+wst.className='pill'+(w.up?' ok':'');}}
 async function setMhz(m){if(!m)return;mmsg.textContent='Setting '+m+' MHz...';
 try{const j=await (await fetch('/set?mhz='+m)).json();mmsg.textContent=j.ok?'Real clock: '+(j.hz/1e6).toFixed(1)+' MHz':'Rejected';show(j);}catch(e){mmsg.textContent='No reply';}}
 async function scan(){sbtn.textContent='...';try{const l=await (await fetch('/scan')).json();
@@ -82,7 +73,6 @@ wmsg.textContent='Saving... the display restarts and joins "'+ssid.value+'".';
 const f=new URLSearchParams({ssid:ssid.value,pass:pass.value});
 try{await fetch('/wifi',{method:'POST',body:f});wmsg.innerHTML='Saved. The display restarts now; its new address is shown on the screen.<br>Reconnect this phone/PC to your WiFi.';}
 catch(e){wmsg.textContent='Saved (connection closed while restarting).';}}
-function copyCmd(){cmd.select();try{navigator.clipboard.writeText(cmd.value);}catch(e){document.execCommand('copy');}cmsg.textContent='Copied';setTimeout(()=>cmsg.textContent='',2000);}
 async function poll(){try{show(await (await fetch('/status')).json())}catch(e){}}
 poll();setInterval(poll,3000);scan();
 </script></body></html>)HTML";

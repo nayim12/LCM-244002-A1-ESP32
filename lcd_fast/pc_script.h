@@ -3,29 +3,43 @@
 const char PC_SCRIPT[] PROGMEM = R"PYSRC("""
 pc_monitor.py : send this PC's performance stats to the LCM-244002-A1 display (ESP32-S3, lcd_fast firmware).
 
-    python pc_monitor.py                 # broadcast on every local network (no IP needed)
-    python pc_monitor.py 192.168.88.238  # or send straight to the ESP32
-    python pc_monitor.py --rate 4        # updates per second (default 2)
+One file, installs itself. Double-click it (needs Python 3 from python.org):
+it installs psutil, copies itself to %LOCALAPPDATA%\\LCDMonitor, adds "LCD Monitor" to Windows
+startup and starts sending in the background (hidden, pythonw). Double-click it again to
+update or uninstall.
 
-Needs: pip install psutil. GPU stats come from nvidia-smi (NVIDIA driver), the real CPU clock
-from Windows' "% Processor Performance" counter (typeperf). Both are optional.
-The display switches to the monitor screen by itself when the first packet arrives.
+From a terminal:
+    python pc_monitor.py --run                 # just run here, in this window (broadcast)
+    python pc_monitor.py 192.168.88.238        # run, sending straight to the ESP32
+    python pc_monitor.py --run --rate 4        # updates per second (default 2)
+    python pc_monitor.py --uninstall
 
-Install from the display's web page (PC install card): it downloads this file from the ESP32,
-installs psutil and adds it to Windows startup (runs hidden with pythonw).
+GPU stats come from nvidia-smi (NVIDIA driver), the real CPU clock and CPU power from Windows
+performance counters (typeperf). Both are optional. The display shows the monitor when data arrives.
 """
 import argparse
 import ipaddress
+import os
+import shutil
 import socket
 import subprocess
 import sys
 import threading
 import time
+from pathlib import Path
 
-import psutil
+try:
+    import psutil
+except ImportError:          # the installer fetches it
+    psutil = None
 
 PORT = 5002
+LOCK_PORT = 50021            # localhost UDP port: one running copy; "quit" stops it
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0   # CREATE_NO_WINDOW
+DETACHED = 0x00000008 if sys.platform == "win32" else 0    # DETACHED_PROCESS
+INSTALL_DIR = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "LCDMonitor"
+STARTUP_LNK = (Path(os.environ.get("APPDATA", str(Path.home()))) / "Microsoft" / "Windows" / "Start Menu"
+               / "Programs" / "Startup" / "LCD Monitor.lnk")
 
 
 class GpuReader(threading.Thread):
@@ -113,20 +127,113 @@ def broadcast_addresses():
     return sorted(out) or ["255.255.255.255"]
 
 
-def main():
-    ap = argparse.ArgumentParser(description="Send PC stats to the ESP32 LCD")
-    ap.add_argument("ip", nargs="?", help="ESP32 IP (default: broadcast)")
-    ap.add_argument("--rate", type=float, default=2, help="updates per second (default 2)")
-    args = ap.parse_args()
+# ---------------------------------------------------------------- install / uninstall
 
-    # one copy only: the Windows-startup copy and a manual run must not both send
-    global _lock
-    _lock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+def stop_running():
+    """Ask a running copy to quit (it listens on the lock port)."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
-        _lock.bind(("127.0.0.1", 50021))
+        for _ in range(3):
+            s.sendto(b"quit", ("127.0.0.1", LOCK_PORT))
+            time.sleep(0.3)
+    except OSError:
+        pass
+    s.close()
+    time.sleep(0.5)
+
+
+def pythonw():
+    w = Path(sys.executable).with_name("pythonw.exe")
+    return w if w.exists() else Path(sys.executable)
+
+
+def make_shortcut(lnk, target, args, workdir):
+    q = lambda p: str(p).replace("'", "''")             # PowerShell single-quote escaping
+    ps = (f"$l=(New-Object -ComObject WScript.Shell).CreateShortcut('{q(lnk)}');"
+          f"$l.TargetPath='{q(target)}';$l.Arguments='{q(args)}';$l.WorkingDirectory='{q(workdir)}';"
+          f"$l.WindowStyle=7;$l.Description='Sends PC stats to the LCD monitor';$l.Save()")
+    subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+                   check=True, creationflags=NO_WINDOW)
+
+
+def install():
+    print("Installing LCD Monitor ...")
+    if psutil is None:
+        print("  - installing psutil (pip) ...")
+        r = subprocess.run([sys.executable, "-m", "pip", "install", "--user", "--quiet",
+                            "--disable-pip-version-check", "psutil"])
+        if r.returncode:
+            raise RuntimeError("pip could not install psutil (is this PC online?)")
+    stop_running()                                       # an older copy may be running
+    INSTALL_DIR.mkdir(parents=True, exist_ok=True)
+    dst = INSTALL_DIR / "pc_monitor.py"
+    if Path(__file__).resolve() != dst.resolve():
+        shutil.copyfile(__file__, dst)
+    print(f"  - copied to {dst}")
+    STARTUP_LNK.parent.mkdir(parents=True, exist_ok=True)
+    make_shortcut(STARTUP_LNK, pythonw(), f'"{dst}"', INSTALL_DIR)
+    print("  - added to Windows startup")
+    subprocess.Popen([str(pythonw()), str(dst)], cwd=str(INSTALL_DIR),
+                     creationflags=DETACHED | NO_WINDOW, close_fds=True)
+    print("  - started in the background\n")
+    print("Done. The display shows this PC's stats within a few seconds.")
+    print("Same WiFi / network as the display is all it needs. Run this file again to update or uninstall.")
+
+
+def uninstall():
+    print("Uninstalling LCD Monitor ...")
+    stop_running()
+    try:
+        STARTUP_LNK.unlink()
+        print("  - removed from Windows startup")
+    except FileNotFoundError:
+        pass
+    shutil.rmtree(INSTALL_DIR, ignore_errors=True)
+    print(f"  - deleted {INSTALL_DIR}\nDone.")
+
+
+def setup_menu():
+    """Double-clicked: install, or update / uninstall if it is already installed."""
+    print("LCD Monitor - PC sender\n")
+    installed = (INSTALL_DIR / "pc_monitor.py").exists() or STARTUP_LNK.exists()
+    choice = "i"
+    if installed:
+        print("It is already installed.")
+        print("  [U] Update / reinstall   [R] Remove (uninstall)   [Q] Quit")
+        try:
+            choice = (input("Choice: ").strip().lower() or "u")[0]
+        except EOFError:
+            choice = "u"
+    if choice in "iu":
+        install()
+    elif choice == "r":
+        uninstall()
+
+
+# ---------------------------------------------------------------- sender
+
+def quit_listener(sock):
+    while True:
+        try:
+            data, _ = sock.recvfrom(16)
+        except OSError:
+            return
+        if data == b"quit":
+            os._exit(0)
+
+
+def run(args):
+    if psutil is None:
+        print("psutil is missing: pip install psutil  (or double-click this file to install everything)")
+        return
+    # one copy only: the Windows-startup copy and a manual run must not both send
+    lock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        lock.bind(("127.0.0.1", LOCK_PORT))
     except OSError:
         print("pc_monitor is already running.")
         return
+    threading.Thread(target=quit_listener, args=(lock,), daemon=True).start()
     period = 1 / max(0.2, min(args.rate, 10))
 
     targets = [args.ip] if args.ip else broadcast_addresses()
@@ -173,6 +280,34 @@ def main():
         if n % max(1, int(10 / period)) == 1:
             print(f"cpu {cpu:4.1f}% {clk.ghz:.2f} GHz {clk.watts:.0f}W | ram {(vm.total - vm.available) / 2**30:.1f} GB | "
                   f"gpu {g[0]:.0f}% {g[1]:.0f}C {g[2]:.0f}W")
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Send PC stats to the ESP32 LCD (double-click to install)")
+    ap.add_argument("ip", nargs="?", help="ESP32 IP (default: broadcast on every local network)")
+    ap.add_argument("--rate", type=float, default=2, help="updates per second (default 2)")
+    ap.add_argument("--run", action="store_true", help="just run here, don't install")
+    ap.add_argument("--install", action="store_true", help="install without asking")
+    ap.add_argument("--uninstall", action="store_true", help="stop it and remove it")
+    args = ap.parse_args()
+
+    installed_copy = Path(__file__).resolve().parent == INSTALL_DIR.resolve()
+    if args.uninstall:
+        uninstall()
+    elif args.install:
+        install()
+    elif args.run or args.ip or installed_copy:
+        run(args)                       # the startup copy lands here
+        return
+    else:
+        try:
+            setup_menu()
+        except Exception as e:          # keep the window open so the message can be read
+            print(f"\nSetup failed: {e}")
+    try:
+        input("\nPress Enter to close.")
+    except (EOFError, OSError, RuntimeError):
+        pass
 
 
 if __name__ == "__main__":

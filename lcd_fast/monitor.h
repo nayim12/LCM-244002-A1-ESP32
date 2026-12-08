@@ -243,9 +243,8 @@ void buildBackground() {
   txt(c, 118, 118, "SUM", LBL);
   txt(c, 9, 182, "RAM", LBL);
   txt(c, 9, 205, "VRAM", LBL);
-  txt(c, 167, 211, "DSK", LBL);
   c->drawFastHLine(118, 84, 84, FRAME);
-  c->drawFastHLine(167, 209, 144, FRAME);
+  c->drawFastHLine(167, 215, 144, FRAME);
   // header line
   c->fillRect(0, 0, W, 14, BG);
   c->drawFastHLine(0, 14, W, FRAME);
@@ -517,14 +516,14 @@ void renderHud(float spin, bool off, bool blink) {
   segBar(9, 215, 24, dVram, PURP, MAG);
 
   // ---- network / disk ----
-  txt(167, 184, "\x19", CYAN); fmtBits(s.netD, r);
+  txt(167, 186, "\x19", CYAN); fmtBits(s.netD, r);      // two rows 17 px apart (9pt bold is ~13 px tall)
   int bw = textW(&FreeSansBold9pt7b, r);
-  glowText(&FreeSansBold9pt7b, 311 - bw, 192, r, CYAN, BLUE & 0x7BEF);
-  txt(167, 198, "\x18", MAG);  fmtBits(s.netU, r);
+  glowText(&FreeSansBold9pt7b, 311 - bw, 194, r, CYAN, BLUE & 0x7BEF);
+  txt(167, 203, "\x18", MAG);  fmtBits(s.netU, r);
   bw = textW(&FreeSansBold9pt7b, r);
-  glowText(&FreeSansBold9pt7b, 311 - bw, 205, r, MAG, PURP & 0x7BEF);
-  fmtRate(s.dskR, r); sprintf(t, "R %s", r); txt(190, 211, t, TXT);
-  fmtRate(s.dskW, r); sprintf(t, "W %s", r); txtR(311, 220, t, AMB);
+  glowText(&FreeSansBold9pt7b, 311 - bw, 211, r, MAG, PURP & 0x7BEF);
+  fmtRate(s.dskR, r); sprintf(t, "R %s", r); txt(167, 219, t, TXT);    // disk read / write on one row
+  fmtRate(s.dskW, r); sprintf(t, "W %s", r); txtR(311, 219, t, AMB);
 
   footer(off, CYAN, MAG, FRAME);
   if (off) for (int yy = 16; yy < H; yy += 2) cv->drawFastHLine(0, yy, W, BG);

@@ -25,7 +25,7 @@ Pads 1 (NC), 4 (D/C, ignored in 3-wire mode) and 8 (TE frame-sync output) can st
 | Folder | What it is |
 |---|---|
 | `lcd_fast/` | **Main firmware.** `LCD9.h` is the driver, built on Adafruit_GFX. `video.h` handles WiFi video streaming and PSRAM clip playback. `wifi_setup.h` handles saved WiFi and the setup hotspot with QR codes. `webpage.h` is the control page. `pc_script.h` is `pc_monitor.py` embedded so the display can serve it (rebuild it with `python tools/embed_pc_script.py`). |
-| `pc_monitor/` | `pc_monitor.py` sends this PC's CPU, GPU, RAM, VRAM, network and disk stats to the display over WiFi (UDP port 5002). The firmware's `monitor.h` draws them. |
+| `pc_monitor/` | `pc_monitor.py` sends this PC's CPU, GPU, RAM, VRAM, network and disk stats to the display over WiFi (UDP port 5002); double-click it to install it. The firmware's `monitor.h` draws them. |
 | `video/` | PC scripts: `stream_video.py` streams any video over WiFi; `upload_psram.py` stores a clip in PSRAM so the ESP32 plays it alone; `make_test60.py` makes a 60 fps test clip. |
 | `pad4_test/` | Reads the controller ID and status registers back over SDA. |
 | `lcd_visual_scan/`, `diode_map/`, `led_finder/`, `gpio_web/`, `lcd_probe/`, `hyp_test/` | Tools used to find the pinout: the TE-pulse scan, the ESD-diode map, the backlight finder and a GPIO web panel. |
@@ -61,7 +61,7 @@ Open the IP address shown on the display or in the serial log. The page has four
 | SPI clock | Type a speed in MHz and press Set. The real clock is 80 MHz / n. |
 | Monitor theme | Picks one of the five PC monitor themes. |
 | WiFi | Scans for networks; you enter a name and password and press Connect. |
-| PC install | A PowerShell command to paste on the PC (see below). |
+| PC install | Downloads `pc_monitor.py`; open it on the PC to install (see below). |
 
 ## Notes on the ESP32-S3 SPI
 
@@ -77,14 +77,22 @@ python video/upload_psram.py <ESP32-IP> <video file>     # store in PSRAM, plays
 
 ## PC performance monitor
 
-**Easiest:** copy the command from the web page's **PC install** card and paste it into PowerShell on the PC. It needs Python 3. The command downloads `pc_monitor.py` from the display into `%LOCALAPPDATA%\LCDMonitor`, installs `psutil`, starts the sender hidden (`pythonw`) and adds it to Windows startup. To remove it, delete "LCD Monitor" from `shell:startup` and delete that folder.
+`pc_monitor.py` is a single file that installs itself. Download it from the web page's **PC install** card (or take it from `pc_monitor/`) and double-click it. It needs Python 3 from python.org. It:
 
-Or run it by hand:
+- installs `psutil` with pip,
+- copies itself to `%LOCALAPPDATA%\LCDMonitor`,
+- adds "LCD Monitor" to Windows startup,
+- starts sending in the background, with no window (`pythonw`).
+
+Double-click it again to **update** (it stops the running copy and starts the new one) or **remove** it.
+
+From a terminal:
 
 ```
-pip install psutil
-python pc_monitor/pc_monitor.py              # broadcasts on the local network, no IP needed
-python pc_monitor/pc_monitor.py <ESP32-IP>   # or send to one address
+python pc_monitor/pc_monitor.py --run          # run here without installing (broadcasts on the local network)
+python pc_monitor/pc_monitor.py <ESP32-IP>    # run here, sending to one address
+python pc_monitor/pc_monitor.py --install      # install without the menu
+python pc_monitor/pc_monitor.py --uninstall    # stop it, remove the startup entry and the folder
 ```
 
 The display switches to the monitor screen as soon as data arrives. It shows CPU and GPU load, power draw (CPU package power from the Windows RAPL energy counter, GPU from `nvidia-smi`), clocks, GPU temperature, per-core load, load history, RAM and VRAM use, network speed (in bits: kb/s, Mb/s) and disk speed, plus the PC and ESP32 IP addresses. If the PC stops sending for 5 seconds, the screen shows "LINK LOST". Only one copy of the sender runs at a time; a second copy exits with "pc_monitor is already running.".
